@@ -1,12 +1,9 @@
 
-name: Naol Android APK Build
+name: Build Naol APK
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-  pull_request:
     branches:
       - main
 
@@ -20,28 +17,46 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Set up Java 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Check project files
+      - name: Install Gradle
         run: |
-          test -f gradlew
-          test -f app/build.gradle.kts
-          test -f app/src/main/AndroidManifest.xml
+          set -e
+          wget -q https://services.gradle.org/distributions/gradle-8.10.2-bin.zip
+          unzip -q gradle-8.10.2-bin.zip
+          echo "$PWD/gradle-8.10.2/bin" >> "$GITHUB_PATH"
 
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
+      - name: Check Android project
+        run: |
+          set -e
 
-      - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+          echo "Repository files:"
+          ls -la
+
+          if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
+            echo "ERROR: settings.gradle or settings.gradle.kts is missing."
+            exit 1
+          fi
+
+          if [ ! -f app/build.gradle ] && [ ! -f app/build.gradle.kts ]; then
+            echo "ERROR: app/build.gradle or app/build.gradle.kts is missing."
+            exit 1
+          fi
+
+          if [ ! -f app/src/main/AndroidManifest.xml ]; then
+            echo "ERROR: AndroidManifest.xml is missing."
+            exit 1
+          fi
+
+      - name: Build Debug APK
+        run: |
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
